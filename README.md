@@ -1,6 +1,6 @@
 # Distributed Agent Execution Platform
 
-**Last updated:** 2026-12-04
+**Last updated:** 2026-12-07
 
 The Distributed Agent Execution Platform (DAEP) is an in-progress foundation for reliable, observable execution of agent workflows across workers. The repository includes the initial PostgreSQL schema, data-model documentation, local PostgreSQL and RabbitMQ infrastructure, a Python/FastAPI application foundation, workflow schemas, and a thin workflow-submission API. Database-backed workflow acceptance, orchestration, and workers remain under development.
 
@@ -142,7 +142,31 @@ The architecture-and-foundation phase was in progress at this point; items above
 
 The API currently establishes the HTTP contract and service boundary only. It does not yet persist requests, enforce idempotency, or create outbox events.
 
+## Day 3 progress — 2026-12-07
+
+**Work completed today:**
+
+- Implemented database-backed workflow submission in `services/workflow_service.py`.
+- Added SHA-256 request fingerprint generation for detecting reuse of an idempotency key with different request content.
+- Added PostgreSQL conflict handling for `workflow_requests.idempotency_key`:
+  - A matching retry returns the existing workflow ID.
+  - Reuse of the key with a different workflow type or input payload returns HTTP 409 Conflict.
+- Added transactional creation of the workflow record and its initial `workflow.submitted` outbox event in the same database transaction.
+- The workflow and outbox event are committed together, preventing an orphaned event or workflow when transaction processing fails.
+- Added database-backed FastAPI integration tests for creation, duplicate retries, conflicting request payloads, validation, and missing idempotency headers.
+- Added an async PostgreSQL test-session fixture and dependency override for integration testing.
+- Updated the architecture diagram and split the Day 2 documentation into separate handover sections.
+
+**Still planned:**
+
+- Add database-backed tests for outbox insertion, rollback, and transaction failure behavior.
+- Implement the outbox publisher and RabbitMQ publication confirmation flow.
+- Add workflow steps and distributed worker execution with leases and fencing tokens.
+- Add checkpoint recovery, tool idempotency enforcement, artifact storage, orchestration, and observability.
+
 ## Project status
 
 The repository now includes a runnable FastAPI foundation and automated tests, but it is not yet an operational workflow platform: submission persistence, transactional outbox processing, workflow orchestration, workers, and production deployment configuration are still pending.
+
+The HTTP contract and database-backed submission service are implemented. Outbox publication and worker execution remain separate future stages.
 
